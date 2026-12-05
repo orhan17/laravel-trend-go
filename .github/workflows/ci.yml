@@ -45,6 +45,64 @@ jobs:
       - name: Tests with the race detector
         run: go test -race -count=1 ./...
 
+  databases:
+    name: Tests on PostgreSQL, MySQL & MariaDB
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: trends
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: trends
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -psecret"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: trends
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TRENDS_TEST_POSTGRES_URL: postgres://postgres:secret@127.0.0.1:5432/trends?sslmode=disable
+      TRENDS_TEST_MYSQL_URL: mysql://root:secret@127.0.0.1:3306/trends
+      TRENDS_TEST_MARIADB_URL: mariadb://root:secret@127.0.0.1:3307/trends
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      # The default shell fails a pipeline when go test fails.
+      - name: Tests on every database
+        run: go test -race -count=1 -v ./... 2>&1 | tee test.log
+      - name: No database was skipped
+        run: |
+          for db in postgres mysql mariadb; do
+            grep -q -- "--- PASS: TestCountPerDayFillsMissingDays/$db" test.log || { echo "the tests didn't run on $db"; exit 1; }
+          done
+
   minimum:
     name: Minimum Go (go.mod)
     runs-on: ubuntu-latest

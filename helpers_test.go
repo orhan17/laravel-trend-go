@@ -10,6 +10,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
@@ -29,6 +30,7 @@ type Order struct {
 	Weight    *float64   `json:"weight"`
 	Limit     int64      `json:"limit"`
 	PaidAt    *time.Time `json:"paid_at"`
+	DueOn     *date.Date `json:"due_on"`
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 }
@@ -42,15 +44,17 @@ func createOrdersTable(ctx context.Context) error {
 		// limit is a reserved word, which only a quoted column name may be.
 		table.BigInteger("limit").Default(0)
 		table.Timestamp("paid_at").Nullable()
+		table.Date("due_on").Nullable()
 		table.Timestamps()
 	})
 }
 
 // databases returns the DATABASE_URL of each database the tests run on:
-// SQLite always, and PostgreSQL and MySQL when their URLs are set:
+// SQLite always, and PostgreSQL, MySQL and MariaDB when their URLs are set:
 //
 //	TRENDS_TEST_POSTGRES_URL=postgres://postgres:secret@127.0.0.1:5432/trends?sslmode=disable
 //	TRENDS_TEST_MYSQL_URL=mysql://root:secret@127.0.0.1:3306/trends
+//	TRENDS_TEST_MARIADB_URL=mariadb://root:secret@127.0.0.1:3307/trends
 func databases(t *testing.T) map[string]string {
 	urls := map[string]string{"sqlite": "sqlite:" + filepath.Join(t.TempDir(), "database.sqlite")}
 	if u := os.Getenv("TRENDS_TEST_POSTGRES_URL"); u != "" {
@@ -58,6 +62,9 @@ func databases(t *testing.T) map[string]string {
 	}
 	if u := os.Getenv("TRENDS_TEST_MYSQL_URL"); u != "" {
 		urls["mysql"] = u
+	}
+	if u := os.Getenv("TRENDS_TEST_MARIADB_URL"); u != "" {
+		urls["mariadb"] = u
 	}
 
 	return urls
